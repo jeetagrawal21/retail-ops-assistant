@@ -28,15 +28,21 @@ def health_check():
 
 # Define the structure of an incident
 class Incident(BaseModel):
+
     store_id: int
     issue: str
     priority: Literal["low", "medium", "high"]
 
+incidents = []
+
 
 # Create an incident
-@app.post("/incidents")
+@app.post("/incidents", status_code=201)
 def create_incident(incident: Incident):
-    return {
-        "message": "Incident created successfully",
-        "incident": incident
-    }
+    incident_data = incident.model_dump()
+    incident_data["id"] = len(incidents) + 1
+
+    incidents.append(incident_data)
+
+    return incident_data
+
