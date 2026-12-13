@@ -1,51 +1,57 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.incident import Incident as IncidentModel
 from app.schemas.incident import Incident, IncidentUpdate
 
-incidents = []
-next_incident_id = 1
+
+def create_incident(db: Session, incident: Incident):
+    db_incident = IncidentModel(**incident.model_dump())
+
+    db.add(db_incident)
+    db.commit()
+    db.refresh(db_incident)
+
+    return db_incident
 
 
-def create_incident(incident: Incident):
-    global next_incident_id
-
-    incident_data = incident.model_dump()
-    incident_data["id"] = next_incident_id
-
-    next_incident_id += 1
-    incidents.append(incident_data)
-
-    return incident_data
+def get_incidents(db: Session):
+    statement = select(IncidentModel).order_by(IncidentModel.id)
+    return db.scalars(statement).all()
 
 
-def get_incidents():
-    return incidents
+def get_incident(db: Session, incident_id: int):
+    return db.get(IncidentModel, incident_id)
 
 
-def get_incident(incident_id: int):
-    for incident in incidents:
-        if incident["id"] == incident_id:
-            return incident
-
-    return None
-
-
-def update_incident(incident_id: int, update: IncidentUpdate):
-    incident = get_incident(incident_id)
+def update_incident(
+    db: Session,
+    incident_id: int,
+    update: IncidentUpdate
+):
+    incident = get_incident(db, incident_id)
 
     if incident is None:
         return None
 
     update_data = update.model_dump(exclude_unset=True)
-    incident.update(update_data)
+
+    for key, value in update_data.items():
+        setattr(incident, key, value)
+
+    db.commit()
+    db.refresh(incident)
 
     return incident
 
 
-def delete_incident(incident_id: int):
-    incident = get_incident(incident_id)
+def delete_incident(db: Session, incident_id: int):
+    incident = get_incident(db, incident_id)
 
     if incident is None:
         return False
 
-    incidents.remove(incident)
+    db.delete(incident)
+    db.commit()
 
     return True
